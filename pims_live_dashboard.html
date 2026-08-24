@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MB-01 Live Monitor — Meridian Integrity</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#12161C; --panel:#1A2029; --panel-2:#212832; --hairline:#2B3340;
+    --text:#E7EBEF; --text-muted:#8B95A3; --amber:#E8A33D; --amber-dim:#8A6526;
+    --low:#4F9D7C; --med:#D98B3D; --high:#C24545; --radius:10px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{background:var(--bg);color:var(--text);font-family:'IBM Plex Sans',sans-serif;line-height:1.5;-webkit-font-smoothing:antialiased;}
+  .mono{font-family:'IBM Plex Mono',monospace;}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 28px;}
+
+  header{border-bottom:1px solid var(--hairline);padding:24px 0 20px;}
+  .brandrow{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;}
+  .wordmark{font-family:'IBM Plex Mono',monospace;font-weight:600;font-size:14px;letter-spacing:0.14em;color:var(--amber);text-transform:uppercase;}
+  .wordmark span{color:var(--text-muted);font-weight:400;}
+
+  .live-badge{display:flex;align-items:center;gap:8px;font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--text-muted);}
+  .live-dot{width:8px;height:8px;border-radius:50%;background:var(--low);animation:pulse 1.6s infinite;}
+  .live-dot.stale{background:var(--high);animation:none;}
+  @keyframes pulse{0%{opacity:1;}50%{opacity:0.35;}100%{opacity:1;}}
+  .refresh-btn{background:var(--panel-2);border:1px solid var(--hairline);color:var(--text);font-family:'IBM Plex Mono',monospace;font-size:12px;padding:6px 12px;border-radius:6px;cursor:pointer;}
+  .refresh-btn:hover{border-color:var(--amber);color:var(--amber);}
+
+  h1{font-size:clamp(24px,3.5vw,34px);font-weight:700;margin:14px 0 4px;letter-spacing:-0.01em;}
+  .subhead{color:var(--text-muted);font-size:14px;}
+
+  .kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:1px;background:var(--hairline);border:1px solid var(--hairline);border-radius:var(--radius);overflow:hidden;margin:24px 0;}
+  .kpi{background:var(--panel);padding:16px 14px;}
+  .kpi .num{font-family:'IBM Plex Mono',monospace;font-size:24px;font-weight:600;}
+  .kpi .lbl{color:var(--text-muted);font-size:11px;margin-top:4px;}
+  .kpi.accent .num{color:var(--amber);} .kpi.low .num{color:var(--low);} .kpi.med .num{color:var(--med);} .kpi.high .num{color:var(--high);}
+
+  .panel{background:var(--panel);border:1px solid var(--hairline);border-radius:var(--radius);margin-bottom:20px;padding:20px 22px 24px;}
+  .panel h2{font-size:12px;text-transform:uppercase;letter-spacing:0.08em;color:var(--text-muted);margin:0 0 14px;font-weight:600;}
+
+  .table-scroll{overflow-x:auto;}
+  table{width:100%;border-collapse:collapse;font-size:13px;min-width:760px;}
+  thead th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted);font-weight:600;padding:0 10px 10px;border-bottom:1px solid var(--hairline);}
+  tbody td{padding:9px 10px;border-bottom:1px solid var(--hairline);}
+  tbody tr:hover{background:var(--panel-2);}
+  tbody tr:last-child td{border-bottom:none;}
+  td.mono, th.mono{font-family:'IBM Plex Mono',monospace;}
+  .pill{display:inline-block;padding:3px 9px;border-radius:20px;font-size:11px;font-weight:600;font-family:'IBM Plex Mono',monospace;}
+  .pill.low{background:rgba(79,157,124,0.15);color:var(--low);}
+  .pill.medium{background:rgba(217,139,61,0.15);color:var(--med);}
+  .pill.high{background:rgba(194,69,69,0.15);color:var(--high);}
+
+  .error-box{background:rgba(194,69,69,0.1);border:1px solid var(--high);color:var(--high);padding:14px 18px;border-radius:8px;font-family:'IBM Plex Mono',monospace;font-size:13px;display:none;}
+  footer{padding:20px 0 40px;font-size:12px;color:var(--text-muted);}
+
+  @media (max-width:820px){.kpis{grid-template-columns:repeat(2,1fr);}}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <div class="brandrow">
+      <div class="wordmark">Meridian Integrity <span>· Live Monitor</span></div>
+      <div style="display:flex;align-items:center;gap:14px;">
+        <div class="live-badge"><span class="live-dot" id="liveDot"></span><span id="liveText">connecting...</span></div>
+        <button class="refresh-btn" onclick="loadData()">↻ Refresh now</button>
+      </div>
+    </div>
+    <h1>Integrity Assessment — Pipeline MB-01 (Live)</h1>
+    <p class="subhead">Reading directly from <span class="mono">pims.db</span> · auto-refreshes every 5 seconds</p>
+  </header>
+
+  <div class="error-box" id="errorBox"></div>
+
+  <section class="kpis" id="kpiStrip"></section>
+
+  <section class="panel">
+    <h2>Integrity Action Plan (live)</h2>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr><th class="mono">#</th><th>Defect</th><th class="mono">KP</th><th>Type</th><th class="mono">Pf/MAOP</th><th>Risk</th><th>Status</th><th>Action</th><th>Due</th></tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer>Auto-refreshing local monitor · data source: pims.db via pims_live_server.py</footer>
+</div>
+
+<script>
+const REFRESH_MS = 5000;
+let lastGoodData = null;
+
+function riskClass(level){ return level === 'High' ? 'high' : level === 'Medium' ? 'medium' : 'low'; }
+
+function render(data){
+  const total = data.length;
+  const immediate = data.filter(d => d.engineering_status === 'Immediate').length;
+  const scheduled = data.filter(d => d.engineering_status === 'Scheduled').length;
+  const monitored = data.filter(d => d.engineering_status === 'Monitored').length;
+
+  const kpis = [
+    {num: total, lbl:'Defects tracked', cls:'accent'},
+    {num: immediate, lbl:'Immediate', cls:'high'},
+    {num: scheduled, lbl:'Scheduled', cls:'med'},
+    {num: monitored, lbl:'Monitored', cls:'low'},
+    {num: new Date().toLocaleTimeString(), lbl:'Last updated', cls:'accent'},
+  ];
+  document.getElementById('kpiStrip').innerHTML = kpis.map(k =>
+    `<div class="kpi ${k.cls}"><div class="num mono">${k.num}</div><div class="lbl">${k.lbl}</div></div>`
+  ).join('');
+
+  document.getElementById('tableBody').innerHTML = data.map(d => `
+    <tr>
+      <td class="mono">${d.priority}</td>
+      <td>${d.defect}</td>
+      <td class="mono">${d.kp.toFixed(2)}</td>
+      <td>${d.type}</td>
+      <td class="mono">${d.pf_maop_ratio}</td>
+      <td><span class="pill ${riskClass(d.risk_level)}">${d.risk_level}</span></td>
+      <td>${d.engineering_status}</td>
+      <td>${d.action_type}</td>
+      <td class="mono">${d.due_date}</td>
+    </tr>
+  `).join('');
+}
+
+async function loadData(){
+  try{
+    const res = await fetch('/api/data', {cache:'no-store'});
+    if(!res.ok) throw new Error('Server returned ' + res.status);
+    const data = await res.json();
+    if(data.error) throw new Error(data.error);
+    lastGoodData = data;
+    render(data);
+    document.getElementById('liveDot').classList.remove('stale');
+    document.getElementById('liveText').textContent = 'Live · updated ' + new Date().toLocaleTimeString();
+    document.getElementById('errorBox').style.display = 'none';
+  }catch(err){
+    document.getElementById('liveDot').classList.add('stale');
+    document.getElementById('liveText').textContent = 'Connection lost';
+    const box = document.getElementById('errorBox');
+    box.style.display = 'block';
+    box.textContent = 'Could not reach the live server: ' + err.message + ' — is pims_live_server.py still running?';
+  }
+}
+
+loadData();
+setInterval(loadData, REFRESH_MS);
+</script>
+
+</body>
+</html>
